@@ -1,1 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <title>AI 쓰레기 분류기</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest"></script>
+
+  <style>
+    body{
+      font-family: Arial;
+      text-align:center;
+      background:#f2f2f2;
+      padding:30px;
+    }
+
+    h1{
+      margin-bottom:20px;
+    }
+
+    button{
+      padding:10px 20px;
+      font-size:18px;
+      cursor:pointer;
+      margin-bottom:20px;
+    }
+
+    #label-container{
+      margin-top:20px;
+      font-size:30px;
+      font-weight:bold;
+    }
+
+    canvas{
+      border-radius:20px;
+      border:3px solid black;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>AI 자동 쓰레기 분류기</h1>
+
+  <button onclick="init()">카메라 시작</button>
+
+  <div id="webcam-container"></div>
+
+  <div id="label-container"></div>
+
+  <script>
+
+    // ⭐ 여기에 너의 티처블 머신 모델 링크 넣기
+    const URL = "https://teachablemachine.withgoogle.com/models/ocsfZLiif/";
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    async function init() {
+
+      const modelURL = URL + "model.json";
+      const metadataURL = URL + "metadata.json";
+
+      model = await tmImage.load(modelURL, metadataURL);
+
+      maxPredictions = model.getTotalClasses();
+
+      webcam = new tmImage.Webcam(350, 350, true);
+
+      await webcam.setup();
+      await webcam.play();
+
+      window.requestAnimationFrame(loop);
+
+      document.getElementById("webcam-container")
+        .appendChild(webcam.canvas);
+
+      labelContainer = document.getElementById("label-container");
+    }
+
+    async function loop() {
+      webcam.update();
+      await predict();
+      window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+
+      const prediction = await model.predict(webcam.canvas);
+
+      let highestProb = 0;
+      let result = "일반쓰레기";
+
+      for (let i = 0; i < maxPredictions; i++) {
+
+        if (prediction[i].probability > highestProb) {
+
+          highestProb = prediction[i].probability;
+          result = prediction[i].className;
+        }
+      }
+
+      // 확률 낮으면 일반쓰레기 처리
+      if (highestProb < 0.7) {
+        result = "일반쓰레기";
+      }
+
+      let message = "";
+
+      if(result === "플라스틱"){
+        message = "플라스틱 통에 넣어주세요";
+      }
+
+      else if(result === "캔"){
+        message = "캔 통에 넣어주세요";
+      }
+
+      else if(result === "유리"){
+        message = "유리 통에 넣어주세요";
+      }
+
+      else{
+        message = "일반쓰레기에 넣어주세요";
+      }
+
+      labelContainer.innerHTML = `
+        <div>${result}</div>
+        <div style="font-size:22px; margin-top:10px;">
+          ${message}
+        </div>
+        <div style="font-size:18px; margin-top:10px;">
+          정확도: ${(highestProb * 100).toFixed(1)}%
+        </div>
+      `;
+    }
+
+  </script>
+
+</body>
+</html>
